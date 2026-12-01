@@ -19,6 +19,7 @@ document.addEventListener('DOMContentLoaded', () => {
   initEventBanner();
   initServiceWorker();
   initCopyrightYear();
+  initLiveCounts();
 });
 
 // Global variable to store the waiting service worker instance
@@ -117,28 +118,27 @@ function initNavDropdowns() {
   syncNavParents();
 }
 
-// 2. Mobile Menu
-function initMobileMenu() {
+// 2. Mobile Menu: a "curtain" that drops from under the top bar.
+// It closes by: tapping anywhere outside it, tapping the menu button again, pressing Escape,
+// swiping up, choosing a link, or turning the phone wide enough for the desktop menu.
+function setMenuTop() {
+  const nav = document.getElementById('navbar');
+  if (!nav) return;
+  document.documentElement.style.setProperty('--menu-top', Math.round(nav.getBoundingClientRect().bottom) + 'px');
+}
+
+function openMobile() {
   const hamburger = document.getElementById('hamburger');
   const mobileMenu = document.getElementById('mobileMenu');
-
-  if (hamburger && mobileMenu) {
-    hamburger.setAttribute('aria-expanded', 'false');
-    hamburger.setAttribute('aria-controls', 'mobileMenu');
-
-    hamburger.addEventListener('click', () => {
-      const open = mobileMenu.classList.toggle('open');
-      hamburger.classList.toggle('open', open);
-      hamburger.setAttribute('aria-expanded', open ? 'true' : 'false');
-      hamburger.setAttribute('aria-label', open ? 'Close menu' : 'Open menu');
-    });
-
-    document.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape' && mobileMenu.classList.contains('open')) {
-        closeMobile();
-        hamburger.focus();
-      }
-    });
+  if (!mobileMenu) return;
+  setMenuTop();
+  mobileMenu.classList.add('open');
+  mobileMenu.setAttribute('aria-hidden', 'false');
+  document.body.classList.add('menu-open');
+  if (hamburger) {
+    hamburger.classList.add('open');
+    hamburger.setAttribute('aria-expanded', 'true');
+    hamburger.setAttribute('aria-label', 'Close menu');
   }
 }
 
@@ -147,14 +147,74 @@ function closeMobile() {
   const hamburger = document.getElementById('hamburger');
   if (mobileMenu) {
     mobileMenu.classList.remove('open');
+    mobileMenu.setAttribute('aria-hidden', 'true');
   }
+  document.body.classList.remove('menu-open');
   if (hamburger) {
     hamburger.classList.remove('open');
     hamburger.setAttribute('aria-expanded', 'false');
     hamburger.setAttribute('aria-label', 'Open menu');
   }
 }
+window.openMobile = openMobile;
 window.closeMobile = closeMobile;
+
+function initMobileMenu() {
+  const hamburger = document.getElementById('hamburger');
+  const mobileMenu = document.getElementById('mobileMenu');
+  if (!hamburger || !mobileMenu) return;
+
+  const panel = mobileMenu.querySelector('.mobile-menu-panel') || mobileMenu;
+  const isOpen = () => mobileMenu.classList.contains('open');
+
+  hamburger.setAttribute('aria-expanded', 'false');
+  hamburger.setAttribute('aria-controls', 'mobileMenu');
+
+  // numbers each link so they can slide in one after another
+  mobileMenu.querySelectorAll('.mobile-menu-links a').forEach((a, i) => a.style.setProperty('--i', i));
+
+  hamburger.addEventListener('click', () => {
+    if (isOpen()) {
+      closeMobile();
+    } else {
+      openMobile();
+      const first = panel.querySelector('a');
+      if (first) first.focus({ preventScroll: true });
+    }
+  });
+
+  // tap anywhere outside the menu (the dimmed area, or the top bar) closes it
+  document.addEventListener('click', (e) => {
+    if (!isOpen()) return;
+    if (e.target.closest('.mobile-menu-panel') || e.target.closest('#hamburger')) return;
+    closeMobile();
+  });
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && isOpen()) {
+      closeMobile();
+      hamburger.focus();
+    }
+  });
+
+  // swipe up to close (only when the list is not itself scrolling)
+  let startY = null;
+  mobileMenu.addEventListener('touchstart', (e) => { startY = e.touches[0].clientY; }, { passive: true });
+  mobileMenu.addEventListener('touchend', (e) => {
+    if (startY === null) return;
+    const dy = startY - e.changedTouches[0].clientY;
+    startY = null;
+    const scrollable = panel.scrollHeight > panel.clientHeight + 2;
+    if (dy > 70 && !scrollable) closeMobile();
+  }, { passive: true });
+
+  window.addEventListener('resize', () => {
+    if (!isOpen()) return;
+    if (window.innerWidth >= 960) closeMobile();
+    else setMenuTop();
+  });
+}
+
 
 // 3. Scroll Reveal with IntersectionObserver
 function initScrollReveal() {
@@ -320,6 +380,17 @@ window.applyPwaUpdate = function () {
     newWorker.postMessage({ type: 'SKIP_WAITING' });
   }
 };
+
+// 6b. Live counts: any element like <div data-count="projects"> shows the real number of projects
+// (or "articles") taken from js/articles-pages.js, which the page builder rewrites on every update.
+function initLiveCounts() {
+  const stats = window.AnagutaStats;
+  if (!stats) return;
+  document.querySelectorAll('[data-count]').forEach((el) => {
+    const n = stats[el.dataset.count];
+    if (typeof n === 'number') el.textContent = n + (el.dataset.suffix || '');
+  });
+}
 
 // 7. Dynamic Copyright Year
 function initCopyrightYear() {

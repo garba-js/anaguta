@@ -174,8 +174,13 @@
       '      <span></span><span></span><span></span>\n' +
       '    </button>\n' +
       '  </nav>\n\n' +
-      '  <div class="mobile-menu" id="mobileMenu">\n    ' + mobile + '\n' +
-      '    <a href="' + WHATSAPP + '" class="nav-cta" target="_blank" rel="noopener" onclick="closeMobile()">Join Community</a>\n' +
+      '  <div class="mobile-menu" id="mobileMenu" aria-hidden="true">\n' +
+      '    <div class="mobile-menu-backdrop"></div>\n' +
+      '    <nav class="mobile-menu-panel" aria-label="Main menu">\n' +
+      '      <div class="mobile-menu-links">\n    ' + mobile + '\n      </div>\n' +
+      '      <a href="' + WHATSAPP + '" class="nav-cta" target="_blank" rel="noopener" onclick="closeMobile()">Join Community</a>\n' +
+      '      <p class="mobile-menu-foot">Jos, Plateau State &middot; Nigeria</p>\n' +
+      '    </nav>\n' +
       '  </div>'
     );
   }
